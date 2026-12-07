@@ -160,7 +160,7 @@ function describeIssue(issue: z.core.$ZodIssue): string {
     .join(" → ");
   const what =
     issue.code === "too_small"
-      ? "options" === issue.path.at(-1) ? `precisa de pelo menos ${issue.minimum} opções` : "está vazio"
+      ? "options" === issue.path.at(-1) ? `precisa de pelo menos ${issue.minimum} ${issue.minimum === 1 ? "opção" : "opções"}` : "está vazio"
       : issue.code === "too_big"
         ? `passou do limite (máx. ${issue.maximum})`
         : issue.code === "invalid_format"

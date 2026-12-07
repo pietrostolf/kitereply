@@ -432,8 +432,8 @@ async function render(context: InstagramContext, text: string, username: string 
 
 /** First word of a profile name, if it looks like a name ("MARIA silva" → "Maria"). */
 export function firstName(name: string | null | undefined): string | null {
-  const word = name?.trim().split(/\s+/)[0] ?? "";
-  if (!/^\p{L}[\p{L}'-]{1,19}$/u.test(word)) return null;
+  const word = name?.normalize("NFC").trim().split(/\s+/)[0] ?? "";
+  if (!/^\p{L}[\p{L}\p{M}'’-]{1,19}$/u.test(word)) return null;
   return word[0].toLocaleUpperCase("pt-BR") + word.slice(1).toLocaleLowerCase("pt-BR");
 }
 

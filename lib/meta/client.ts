@@ -397,6 +397,8 @@ export async function getUserProfileName(
   try {
     const response = await fetch(url.toString(), {
       headers: { Authorization: `Bearer ${tokenOf(auth)}` },
+      // A slow Meta must not hold the message: no name just means "mochiler".
+      signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return null;
     const data = await response.json();

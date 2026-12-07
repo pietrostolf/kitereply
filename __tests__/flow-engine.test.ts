@@ -303,6 +303,8 @@ describe("first name", () => {
     expect(firstName("@fernanda")).toBeNull();
     expect(firstName("J")).toBeNull();
     expect(firstName(null)).toBeNull();
+    expect(firstName("José Silva")).toBe("José");
+    expect(firstName("D’Ávila")).toBe("D’ávila");
   });
   it("fills {first_name} in the reminder, or says mochiler", async () => {
     db.linkClick.count.mockResolvedValue(0);
