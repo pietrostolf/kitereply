@@ -384,6 +384,29 @@ export async function getUserUsername(
 }
 
 /**
+ * The profile name behind an IGSID (what people typed as their name, not the
+ * handle). Same consent rule as the username: only for someone with an open
+ * conversation, so a first DM sent as a private reply usually gets null.
+ */
+export async function getUserProfileName(
+  auth: MetaAuth,
+  recipientId: string
+): Promise<string | null> {
+  const url = new URL(`${instagramGraphBase(auth)}/${recipientId}`);
+  url.searchParams.set("fields", "name");
+  try {
+    const response = await fetch(url.toString(), {
+      headers: { Authorization: `Bearer ${tokenOf(auth)}` },
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return typeof data?.name === "string" && data.name.trim() ? data.name : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * A tappable web_url button in a DM button template. Instagram's button
  * template supports up to 3 buttons; titles are capped at 20 chars by Meta.
  */

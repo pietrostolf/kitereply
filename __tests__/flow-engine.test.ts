@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { sendMessage, redis, queueAdd, db, slot, usage } = vi.hoisted(() => {
+const { sendMessage, profileName, redis, queueAdd, db, slot, usage } = vi.hoisted(() => {
   const store = new Map<string, string>();
   return {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     sendMessage: vi.fn(async (..._args: unknown[]) => ({ recipient_id: "u1", message_id: "m1" })),
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    profileName: vi.fn(async (..._args: unknown[]): Promise<string | null> => null),
     queueAdd: vi.fn(),
     slot: vi.fn(async () => ({ allowed: true })),
     usage: vi.fn(async () => ({ allowed: true })),
@@ -31,6 +33,7 @@ const { sendMessage, redis, queueAdd, db, slot, usage } = vi.hoisted(() => {
 
 vi.mock("@/lib/meta/client", () => ({
   sendMessage,
+  getUserProfileName: profileName,
   RateLimitError: class RateLimitError extends Error {},
 }));
 vi.mock("@/lib/queue/client", () => ({
@@ -47,6 +50,7 @@ vi.mock("@/lib/instagram/context", () => ({
 }));
 
 import {
+  firstName,
   isWithHuman,
   buildMessage,
   handleFlowAnswer,
@@ -287,5 +291,31 @@ describe("gift results", () => {
     await run("s3");
     expect(db.operationalEvent.create).toHaveBeenCalled();
     expect(sentTexts()).not.toContain("Cheque seu e-mail");
+  });
+});
+
+describe("first name", () => {
+  it("takes the first word of a real name and falls back on anything else", () => {
+    expect(firstName("MARIA silva")).toBe("Maria");
+    expect(firstName("ana-clara 🌸")).toBe("Ana-clara");
+    expect(firstName("João")).toBe("João");
+    expect(firstName("🌸 moda")).toBeNull();
+    expect(firstName("@fernanda")).toBeNull();
+    expect(firstName("J")).toBeNull();
+    expect(firstName(null)).toBeNull();
+  });
+  it("fills {first_name} in the reminder, or says mochiler", async () => {
+    db.linkClick.count.mockResolvedValue(0);
+    db.automation.findFirst.mockResolvedValue({
+      ...automation,
+      flow: { ...flow, steps: flow.steps.map((s) => (s.id === "link" ? { ...s, reminder: { hours: 20, text: "Oi de novo, {first_name}!" } } : s)) },
+    });
+    profileName.mockResolvedValueOnce("fernanda souza");
+    await sendFlowReminder("a1", "link", "u1", "r1");
+    expect(sentTexts()).toContain("Oi de novo, Fernanda!");
+    redis.store.clear();
+    profileName.mockResolvedValueOnce(null);
+    await sendFlowReminder("a1", "link", "u1", "r2");
+    expect(sentTexts()).toContain("Oi de novo, mochiler!");
   });
 });

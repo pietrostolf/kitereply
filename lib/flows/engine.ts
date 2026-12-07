@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { reserveWorkspaceDMSend } from "@/lib/billing/usage";
 import { prisma } from "@/lib/db/client";
-import { RateLimitError, sendMessage } from "@/lib/meta/client";
+import { getUserProfileName, RateLimitError, sendMessage } from "@/lib/meta/client";
 import { createInstagramContext, type InstagramContext } from "@/lib/instagram/context";
 import { getDMQueue, getRedisConnection, FLOW_REMINDER_JOB_NAME, GIFT_RETRY_JOB_NAME } from "@/lib/queue/client";
 import { graphemes } from "@/lib/flows/templates";
@@ -277,13 +277,13 @@ export async function runStep(args: RunArgs): Promise<void> {
       return;
     }
     if (step.text)
-      await sendOnce(context, automation, recipient, opId, step.id, { text: render(step.text, username).slice(0, 1000) });
+      await sendOnce(context, automation, recipient, opId, step.id, { text: (await render(context, step.text, username, userId)).slice(0, 1000) });
     const nextId = result === "existing" ? step.existing ?? step.next : step.next;
     if (nextId) await runStep({ ...args, stepId: nextId, depth: depth + 1 });
     return;
   }
 
-  const message = await buildMessage(automation, step.id, render(step.text, username), step.buttons, userId, step.ask ? step.skipLabel : undefined);
+  const message = await buildMessage(automation, step.id, await render(context, step.text, username, userId), step.buttons, userId, step.ask ? step.skipLabel : undefined);
   const sentNow = await sendOnce(context, automation, recipient, opId, step.id, message);
 
   if (step.ask) {
@@ -407,7 +407,7 @@ export async function sendFlowReminder(automationId: string, stepId: string, use
   const contact = await prisma.contact.findUnique({
     where: { workspaceId_igsid: { workspaceId: automation.workspaceId, igsid: userId } },
   });
-  const message = await buildMessage(automation, `${stepId}${REMINDER_SUFFIX}`, render(step.reminder.text, contact?.username), step.reminder.buttons, userId);
+  const message = await buildMessage(automation, `${stepId}${REMINDER_SUFFIX}`, await render(context, step.reminder.text, contact?.username, userId), step.reminder.buttons, userId);
   await sendOnce(context, automation, { userId }, opId, `${stepId}${REMINDER_SUFFIX}`, message);
 }
 
@@ -416,8 +416,25 @@ function cut(text: string, max: number) {
   return graphemes(text).slice(0, max).join("");
 }
 
-function render(text: string, username?: string | null) {
-  return text.replace(/\{username\}/g, username ?? "");
+/**
+ * Fill {username} (the handle) and {first_name}. The name is read from Meta only
+ * when the text asks for it, and only after a tap opens the conversation: a
+ * private reply usually can't read it, so it falls back to "mochiler".
+ */
+async function render(context: InstagramContext, text: string, username: string | null | undefined, userId: string) {
+  let out = text.replace(/\{username\}/g, username ?? "");
+  if (out.includes("{first_name}")) {
+    const name = context.provider === "META" ? await getUserProfileName(context, userId) : null;
+    out = out.replace(/\{first_name\}/g, firstName(name) ?? "mochiler");
+  }
+  return out;
+}
+
+/** First word of a profile name, if it looks like a name ("MARIA silva" → "Maria"). */
+export function firstName(name: string | null | undefined): string | null {
+  const word = name?.trim().split(/\s+/)[0] ?? "";
+  if (!/^\p{L}[\p{L}'-]{1,19}$/u.test(word)) return null;
+  return word[0].toLocaleUpperCase("pt-BR") + word.slice(1).toLocaleLowerCase("pt-BR");
 }
 
 function toMetaRecipient(r: Recipient) {
