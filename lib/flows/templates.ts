@@ -36,7 +36,7 @@ export const choicesFormSchema = z.object({
         human: z.boolean().default(false),
       })
     )
-    .min(2)
+    .min(1)
     // A first DM is a private reply to a comment, sent as a button template (max 3).
     .max(3),
   followUp: z.object({ text: buttonText, links: z.array(link).min(1).max(3) }).optional(),

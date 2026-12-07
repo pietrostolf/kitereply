@@ -86,7 +86,7 @@ function ChoicesEditor({ form, onChange }: { form: ChoicesForm; onChange: (f: Ch
         <div key={o.key ?? i} className={box}>
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted">Opção {i + 1}</span>
-            {form.options.length > 2 && (
+            {form.options.length > 1 && (
               <button type="button" onClick={() => onChange({ ...form, options: form.options.filter((_, j) => j !== i) })} className="text-xs text-muted hover:text-foreground">
                 Remover
               </button>

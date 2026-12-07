@@ -66,3 +66,10 @@ describe("parseFlowForm", () => {
     expect("error" in badSlug).toBe(true);
   });
 });
+
+describe("one-button opening", () => {
+  it("accepts a single option (a yes-only first DM)", () => {
+    const one = parseFlowForm({ template: "choices", opening: "Quer os detalhes?", options: [{ label: "Quero", reply: "Aqui", links: [{ label: "Ver", url: "https://x.com" }] }] });
+    expect("flow" in one && one.flow.steps[0].buttons).toHaveLength(1);
+  });
+});
