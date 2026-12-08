@@ -378,6 +378,22 @@ describe("parseMessageEvents", () => {
     ]);
   });
 
+  it("should mark a reply to a Story with the story id", () => {
+    const payload = messagingPayload([
+      {
+        sender: { id: "user_999" },
+        recipient: { id: "ig_456" },
+        message: {
+          mid: "mid_story",
+          text: "workshop",
+          reply_to: { story: { id: "story_1", url: "https://cdn/x" } },
+        },
+      },
+    ]);
+
+    expect(parseMessageEvents(payload)[0]).toMatchObject({ storyId: "story_1" });
+  });
+
   it("should ignore echoes of the account's own messages", () => {
     const payload = messagingPayload([
       {

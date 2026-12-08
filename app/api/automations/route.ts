@@ -119,6 +119,7 @@ const updateAutomationSchema = z.object({
   keywords: z.array(z.string().min(1).max(50)).max(10).optional(),
   matchAnyWord: z.boolean().optional(),
   dmTriggerEnabled: z.boolean().optional(),
+  dmTriggerStoryOnly: z.boolean().optional(),
   dmMessage: z.string().min(1).max(1000).optional(),
   flow: z.unknown().optional().nullable(),
   openingDmEnabled: z.boolean().optional(),

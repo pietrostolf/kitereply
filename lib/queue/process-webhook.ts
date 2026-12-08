@@ -109,6 +109,7 @@ export async function processInstagramWebhook({ payload: incoming, provider, wor
           messageText: event.messageText,
           senderId: event.senderId,
           quickReplyPayload: event.quickReplyPayload,
+          storyId: event.storyId,
         },
         {
           // Message ids can contain characters BullMQ rejects in a job id (":"

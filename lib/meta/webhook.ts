@@ -84,6 +84,7 @@ interface WebhookEntry {
       is_unsupported?: boolean;
       attachments?: Array<{ type?: string }>;
       quick_reply?: { payload?: string };
+      reply_to?: { mid?: string; story?: { id?: string; url?: string } };
     };
   }>;
 }
@@ -95,6 +96,8 @@ export interface WebhookMessageEvent {
   senderId: string;
   /** Set when the message is a tap on a quick reply sent by a flow. */
   quickReplyPayload?: string;
+  /** Set when the message is a reply to one of the account's Stories. */
+  storyId?: string;
 }
 
 export interface WebhookPostbackEvent {
@@ -238,6 +241,9 @@ export function parseMessageEvents(
         senderId,
         ...(message.quick_reply?.payload
           ? { quickReplyPayload: message.quick_reply.payload }
+          : {}),
+        ...(message.reply_to?.story?.id
+          ? { storyId: message.reply_to.story.id }
           : {}),
       });
     }

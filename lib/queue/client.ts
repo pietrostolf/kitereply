@@ -76,6 +76,7 @@ export interface ProcessMessageJob {
   messageText: string;
   senderId: string;
   quickReplyPayload?: string;
+  storyId?: string;
 }
 
 // Delayed reminder of a flow step, sent only if its link was not clicked.
