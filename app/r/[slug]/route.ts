@@ -31,7 +31,7 @@ export async function GET(request: NextRequest, { params }: RedirectRouteProps) 
     return NextResponse.redirect(new URL("/", request.url), { status: 302 });
   }
 
-  await prisma.linkClick.create({
+  const click = await prisma.linkClick.create({
     data: {
       workspaceId: trackedLink.workspaceId,
       automationId: trackedLink.automationId,
@@ -46,5 +46,23 @@ export async function GET(request: NextRequest, { params }: RedirectRouteProps) 
     },
   });
 
-  return NextResponse.redirect(trackedLink.destinationUrl, { status: 302 });
+  return NextResponse.redirect(withClickTag(trackedLink.destinationUrl, click?.id), {
+    status: 302,
+  });
+}
+
+// A marketing link (one with utm_source) carries this click's id in utm_term,
+// so a sale on the checkout can be matched to the exact click, even days later.
+function withClickTag(destination: string, clickId?: string) {
+  if (!clickId) return destination;
+  try {
+    const url = new URL(destination);
+    if (!url.searchParams.has("utm_source") || url.searchParams.has("utm_term")) {
+      return destination;
+    }
+    url.searchParams.set("utm_term", `kr-${clickId}`);
+    return url.toString();
+  } catch {
+    return destination;
+  }
 }

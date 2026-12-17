@@ -93,6 +93,36 @@ describe("tracked link redirect route", () => {
     }
   });
 
+  it("adds the click id as utm_term only to marketing links without one", async () => {
+    mockPrisma.linkClick.create.mockResolvedValue({ id: "click_1" });
+    for (const [destination, expected] of [
+      [
+        "https://www.example.com/p?utm_source=instagram&utm_content=dm-fluxo",
+        "https://www.example.com/p?utm_source=instagram&utm_content=dm-fluxo&utm_term=kr-click_1",
+      ],
+      [
+        "https://www.example.com/p?utm_source=instagram&utm_term=ad",
+        "https://www.example.com/p?utm_source=instagram&utm_term=ad",
+      ],
+      ["https://example.com/offer", "https://example.com/offer"],
+    ] as const) {
+      mockPrisma.trackedLink.findUnique.mockResolvedValue({
+        id: "link_123",
+        workspaceId: "workspace_123",
+        automationId: "automation_123",
+        destinationUrl: destination,
+        automation: { instagramAccountId: "instagram_account_123" },
+      });
+      const response = await GET(
+        new Request("https://manychat-alternative.com/r/abc123") as Parameters<
+          typeof GET
+        >[0],
+        { params: Promise.resolve({ slug: "abc123" }) }
+      );
+      expect(response.headers.get("location")).toBe(expected);
+    }
+  });
+
   it("redirects unknown slugs to the homepage without logging a click", async () => {
     mockPrisma.trackedLink.findUnique.mockResolvedValue(null);
 
