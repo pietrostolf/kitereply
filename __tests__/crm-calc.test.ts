@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataBrasilia, estagio, indicado, moraFora, sinais, temperatura, type CrmResumo } from "@/lib/crm/calc";
+import { dataBrasilia, ultimaAcaoDela, estagio, indicado, moraFora, sinais, temperatura, type CrmResumo } from "@/lib/crm/calc";
 
 const base: CrmResumo = { nome: "Ana", grupos: ["workshop_dez_pago"], comprou: ["Workshop dez"] };
 
@@ -35,5 +35,18 @@ describe("crm calc", () => {
     expect(temperatura(dataBrasilia("2026-11-30"), agora)).toBe("morna");
     expect(temperatura(dataBrasilia("2024-11"), agora)).toBe("fria");
     expect(temperatura(null, agora)).toBe("fria");
+  });
+  it("última ação conta só o que ela fez", () => {
+    const tl = [
+      { quando: "2026-12-10 09:00", fonte: "instagram_dm", tipo: "mensagem dela" },
+      { quando: "2026-12-12 10:00", fonte: "kitereply", tipo: "clique no link da DM" },
+      { quando: "2026-12-14 08:00", fonte: "kiwify", tipo: "pedido workshop dez: paid" },
+      { quando: "2026-12-17 19:00", fonte: "instagram_dm", tipo: "mensagem da conta" },
+      { quando: "2026-12-18 10:00", fonte: "kitereply", tipo: "DM automática" },
+      { quando: "2026-12-19", fonte: "linkedin", tipo: "começou como Estilista @ X" },
+    ];
+    expect(ultimaAcaoDela(tl)).toBe("2026-12-12 10:00");
+    expect(ultimaAcaoDela([{ quando: "2026-12-14", fonte: "kiwify", tipo: "pedido workshop dez: paid" }])).toBeNull();
+    expect(ultimaAcaoDela([{ quando: "2026-12-16 06:47", fonte: "kiwify", tipo: "carrinho abandonado: Workshop" }])).toBe("2026-12-16 06:47");
   });
 });

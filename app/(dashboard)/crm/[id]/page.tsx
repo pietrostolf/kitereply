@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db/client";
 import { getCurrentWorkspaceContext } from "@/lib/workspace-access";
 import { novaNota, salvarProximoPasso } from "../actions";
 import { GRUPOS, Pill, TEMP_CLASSE } from "../ui";
+import { temperatura } from "@/lib/crm/calc";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,7 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
     p.grupos.some((g) => /tentou|carrinho/.test(g)) ? "tentou comprar / carrinho" : "", p.temSonho ? "contou o sonho" : "",
   ].filter(Boolean);
   const iniciais = p.nome.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
+  const temp = temperatura(p.ultimoContato, new Date());
   const ate = p.proximoPassoAte ? p.proximoPassoAte.toISOString().slice(0, 10) : "";
 
   return (
@@ -70,7 +72,7 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
         <div className="flex flex-wrap gap-1.5">
           {p.grupos.map((g) => <Pill key={g} className="bg-blue-50 text-blue-700">{GRUPOS[g] ?? g}</Pill>)}
           {p.indicado && p.indicado !== "—" && <Pill className="bg-green-50 text-green-700">Indicado: {p.indicado}</Pill>}
-          <Pill className={TEMP_CLASSE[p.temperatura]}>{p.temperatura}</Pill>
+          <Pill className={TEMP_CLASSE[temp]}>{temp}</Pill>
           {p.moraFora && <Pill>mora fora</Pill>}
           {r.segue_mnm && <Pill>segue o perfil</Pill>}
           {r.linkedin && <a href={r.linkedin} target="_blank"><Pill>LinkedIn {r.linkedin_certeza}</Pill></a>}

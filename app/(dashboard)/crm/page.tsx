@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db/client";
 import { getCurrentWorkspaceContext } from "@/lib/workspace-access";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { GRUPOS, Metrica, Pill, TEMP_CLASSE } from "./ui";
+import { limitesTemperatura, temperatura } from "@/lib/crm/calc";
 
 export const dynamic = "force-dynamic";
 
@@ -20,16 +21,20 @@ export default async function CrmPage({ searchParams }: { searchParams: SP }) {
   const grupo = sp.grupo ?? "workshop_dez_pago";
   const ws = { workspaceId: ctx.workspaceId };
 
+  const agora = new Date();
+  const lim = limitesTemperatura(agora);
   const doGrupo: Prisma.CrmPersonWhereInput = grupo === "todos" ? ws : { ...ws, grupos: { has: grupo } };
   const [compradoras, quentes, semSonho, tarefas] = await Promise.all([
     prisma.crmPerson.count({ where: doGrupo }),
-    prisma.crmPerson.count({ where: { ...doGrupo, temperatura: "quente", indicado: "Journey" } }),
+    prisma.crmPerson.count({ where: { ...doGrupo, ultimoContato: { gte: lim.quente }, indicado: "Journey" } }),
     prisma.crmPerson.count({ where: { ...doGrupo, temSonho: false } }),
     prisma.crmPerson.count({ where: { ...ws, proximoPasso: { not: null }, statusAtendimento: "a_fazer" } }),
   ]);
 
   const where: Prisma.CrmPersonWhereInput = { ...doGrupo };
-  if (sp.temp) where.temperatura = sp.temp;
+  if (sp.temp === "quente") where.ultimoContato = { gte: lim.quente };
+  else if (sp.temp === "morna") where.ultimoContato = { gte: lim.morna, lt: lim.quente };
+  else if (sp.temp === "fria") where.AND = [{ OR: [{ ultimoContato: null }, { ultimoContato: { lt: lim.morna } }] }];
   if (sp.fora) where.moraFora = true;
   if (sp.q) {
     where.OR = [
@@ -41,7 +46,7 @@ export default async function CrmPage({ searchParams }: { searchParams: SP }) {
   const pessoas = await prisma.crmPerson.findMany({
     where,
     orderBy: [{ sinais: "desc" }, { nome: "asc" }],
-    select: { id: true, nome: true, estagio: true, indicado: true, sinais: true, temperatura: true, resumo: true },
+    select: { id: true, nome: true, estagio: true, indicado: true, sinais: true, ultimoContato: true, resumo: true },
   });
 
   const link = (mud: Record<string, string | undefined>) => {
@@ -87,7 +92,7 @@ export default async function CrmPage({ searchParams }: { searchParams: SP }) {
               <Link key={p.id} href={`/crm/${p.id}`} className="grid grid-cols-[1.6fr_0.9fr_0.9fr_0.6fr_0.7fr] gap-2 px-2 py-2 border-b border-border items-center hover:bg-surface-hover">
                 <span className="truncate"><b className="font-medium">{p.nome}</b>{ig ? <span className="text-muted"> · @{ig}</span> : null}</span>
                 <span>{p.estagio}</span><span>{p.indicado}</span><span>{p.sinais}</span>
-                <span><Pill className={TEMP_CLASSE[p.temperatura]}>{p.temperatura}</Pill></span>
+                <span><Pill className={TEMP_CLASSE[temperatura(p.ultimoContato, agora)]}>{temperatura(p.ultimoContato, agora)}</Pill></span>
               </Link>
             );
           })}

@@ -66,7 +66,35 @@ export function sinais(r: CrmResumo): number {
   return Math.min(100, s);
 }
 
-/** Último contato em até 7 dias = quente; até 30 = morna; senão fria. */
+type Evento = { quando: string; fonte: string; tipo: string };
+
+/** Ações que a própria pessoa fez. Mensagem nossa, DM automática, compra paga, LinkedIn e seguir não contam. */
+export function ehAcaoDela(e: Evento): boolean {
+  const t = e.tipo;
+  switch (e.fonte) {
+    case "instagram_dm": return t.startsWith("mensagem dela");
+    case "instagram": return /^comentou|^marcou/.test(t);
+    case "kitereply": return /clique|\(dela\)/.test(t);
+    case "kiwify": return /carrinho|: (refused|waiting_payment)$/.test(t);
+    case "comunidade": return /^coment|^post|^tarefa|^último dia/.test(t);
+    case "toolkit": return /login|última vez/.test(t);
+    default: return false;
+  }
+}
+
+/** Data da ação mais recente dela ("AAAA-MM-DD HH:MM"), ou null. */
+export function ultimaAcaoDela(eventos: Evento[]): string | null {
+  let max: string | null = null;
+  for (const e of eventos) if (ehAcaoDela(e) && (!max || e.quando > max)) max = e.quando;
+  return max;
+}
+
+/** Limites da temperatura para filtrar no banco: quente = ação depois de `quente`; morna = depois de `morna`. */
+export function limitesTemperatura(agora: Date) {
+  return { quente: new Date(agora.getTime() - 7 * 86_400_000), morna: new Date(agora.getTime() - 30 * 86_400_000) };
+}
+
+/** Última ação dela em até 7 dias = quente; até 30 = morna; senão fria. */
 export function temperatura(ultimo: Date | null, agora: Date): string {
   if (!ultimo) return "fria";
   const dias = (agora.getTime() - ultimo.getTime()) / 86_400_000;

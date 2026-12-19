@@ -6,13 +6,13 @@
  */
 import { readFileSync } from "node:fs";
 import { prisma } from "@/lib/db/client";
-import { dataBrasilia, estagio, indicado, moraFora, sinais, temperatura, temSonho, type CrmResumo } from "@/lib/crm/calc";
+import { dataBrasilia, estagio, indicado, moraFora, sinais, temperatura, temSonho, ultimaAcaoDela, type CrmResumo } from "@/lib/crm/calc";
 
 async function main() {
   const arq = process.argv[2];
   if (!arq) throw new Error("passe o caminho do crm_base.json");
   const base = JSON.parse(readFileSync(arq, "utf-8")) as {
-    pessoas: { email: string; resumo: CrmResumo; fontes: unknown; linha_do_tempo: { quando: string }[] }[];
+    pessoas: { email: string; resumo: CrmResumo; fontes: unknown; linha_do_tempo: { quando: string; fonte: string; tipo: string }[] }[];
   };
   const conta = await prisma.instagramAccount.findFirst({ where: { username: "modanamochila" }, select: { workspaceId: true } });
   if (!conta) throw new Error("conta @modanamochila não encontrada");
@@ -20,7 +20,7 @@ async function main() {
   let n = 0;
   for (const p of base.pessoas) {
     const r = p.resumo;
-    const ult = dataBrasilia(r.ultimo_contato);
+    const ult = dataBrasilia(ultimaAcaoDela(p.linha_do_tempo));
     const dados = {
       nome: r.nome?.trim() || p.email,
       grupos: r.grupos,
