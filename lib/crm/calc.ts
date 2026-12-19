@@ -112,3 +112,14 @@ export function dataBrasilia(s: string | null | undefined): Date | null {
   const t = Date.parse(`${y}-${mo}-${d}T${h}:${mi}:00-03:00`);
   return Number.isNaN(t) ? null : new Date(t);
 }
+
+/** Link do WhatsApp. Celular sem "+" e com 10 ou 11 dígitos é do Brasil: ganha o 55. */
+export function linkWhatsApp(cel: string | null | undefined): string | null {
+  if (!cel) return null;
+  let n = cel.replace(/\D/g, "");
+  if (!cel.trim().startsWith("+")) {
+    n = n.replace(/^0+/, "");
+    if (n.length === 10 || n.length === 11) n = "55" + n;
+  }
+  return n.length >= 10 ? `https://wa.me/${n}` : null;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataBrasilia, ultimaAcaoDela, estagio, indicado, moraFora, sinais, temperatura, type CrmResumo } from "@/lib/crm/calc";
+import { dataBrasilia, linkWhatsApp, ultimaAcaoDela, estagio, indicado, moraFora, sinais, temperatura, type CrmResumo } from "@/lib/crm/calc";
 
 const base: CrmResumo = { nome: "Ana", grupos: ["workshop_dez_pago"], comprou: ["Workshop dez"] };
 
@@ -48,5 +48,12 @@ describe("crm calc", () => {
     expect(ultimaAcaoDela(tl)).toBe("2026-12-12 10:00");
     expect(ultimaAcaoDela([{ quando: "2026-12-14", fonte: "kiwify", tipo: "pedido workshop dez: paid" }])).toBeNull();
     expect(ultimaAcaoDela([{ quando: "2026-12-16 06:47", fonte: "kiwify", tipo: "carrinho abandonado: Workshop" }])).toBe("2026-12-16 06:47");
+  });
+  it("WhatsApp põe o 55 em celular brasileiro sem DDI", () => {
+    expect(linkWhatsApp("+55 (47) 99999-0000")).toBe("https://wa.me/5547999990000");
+    expect(linkWhatsApp("(41) 99999-0000")).toBe("https://wa.me/5541999990000");
+    expect(linkWhatsApp("041999990000")).toBe("https://wa.me/5541999990000");
+    expect(linkWhatsApp("+1 514 555 0000")).toBe("https://wa.me/15145550000");
+    expect(linkWhatsApp("123")).toBeNull();
   });
 });

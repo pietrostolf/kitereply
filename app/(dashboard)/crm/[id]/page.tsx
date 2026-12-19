@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db/client";
 import { getCurrentWorkspaceContext } from "@/lib/workspace-access";
 import { novaNota, salvarProximoPasso } from "../actions";
 import { GRUPOS, Pill, TEMP_CLASSE } from "../ui";
-import { temperatura } from "@/lib/crm/calc";
+import { linkWhatsApp, temperatura } from "@/lib/crm/calc";
 
 export const dynamic = "force-dynamic";
 
@@ -41,8 +41,8 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
   const fontes = p.fontes as { kiwify?: Record<string, { celular?: string }[]> };
   const tl = p.linhaDoTempo as Ev[];
 
-  const cel = Object.values(fontes.kiwify ?? {}).flat().map((o) => o?.celular).find(Boolean);
-  const wa = cel ? `https://wa.me/${cel.replace(/\D/g, "")}` : null;
+  const cels = Object.values(fontes.kiwify ?? {}).flat().map((o) => o?.celular).filter((c): c is string => !!c);
+  const wa = linkWhatsApp(cels.find((c) => c.trim().startsWith("+")) ?? cels[0]);
   const ig = r.instagram?.[0];
   const ingles = (r.idiomas ?? []).find((l) => /ingl|english/i.test(l));
   const subt = [txt(r.linkedin_certeza === "confirmado" ? r.linkedin_cargo : r.cargo) || txt(r.cargo), txt(r.cidade), ingles ? `inglês: ${ingles.replace(/^[^(]*\(?/, "").replace(/\)$/, "")}` : ""].filter(Boolean).join(" · ");
@@ -75,7 +75,7 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
           <Pill className={TEMP_CLASSE[temp]}>{temp}</Pill>
           {p.moraFora && <Pill>mora fora</Pill>}
           {r.segue_mnm && <Pill>segue o perfil</Pill>}
-          {r.linkedin && <a href={r.linkedin} target="_blank"><Pill>LinkedIn {r.linkedin_certeza}</Pill></a>}
+          {r.linkedin?.startsWith("https://") && <a href={r.linkedin} target="_blank"><Pill>LinkedIn {r.linkedin_certeza}</Pill></a>}
           {r.tem_toolkit && <Pill>Toolkit</Pill>}
         </div>
 
