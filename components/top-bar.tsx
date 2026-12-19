@@ -61,7 +61,7 @@ export default function TopBar({
         >
           {t("Menu")}
         </button>
-        <h1 className="truncate text-base font-semibold sm:text-lg">{t(title)}</h1>
+        <h1 className="truncate text-base font-semibold sm:text-lg">{pathname.startsWith("/crm") ? "CRM" : t(title)}</h1>
       </div>
 
       {instagramAccountCount > 0 ? (

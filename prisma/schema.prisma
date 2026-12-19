@@ -87,6 +87,7 @@ model Workspace {
   operationalEvents OperationalEvent[]
   serviceKeys       ServiceKey[]
   contacts          Contact[]
+  crmPeople         CrmPerson[]
 
   @@index([ownerId])
 }
@@ -471,4 +472,55 @@ model Contact {
 
   @@unique([workspaceId, igsid])
   @@index([workspaceId, email])
+}
+
+/// CRM do Moda na Mochila: uma linha por pessoa (compradora ou interessada).
+/// Os dados vêm da junção feita fora do app (crm_base.json) e são regravados a
+/// cada importação; o que a equipe escreve (próximo passo, notas) fica à parte.
+model CrmPerson {
+  id          String   @id @default(cuid())
+  workspaceId String
+  email       String
+  nome        String
+  /// workshop_dez_pago, workshop_out_pago, carrinho, ...
+  grupos      String[] @default([])
+  /// Lead, Workshop, Aluna, Consultoria, Bootcamp
+  estagio     String
+  indicado    String?
+  sinais      Int      @default(0)
+  /// quente, morna, fria
+  temperatura String
+  moraFora    Boolean  @default(false)
+  temSonho    Boolean  @default(false)
+  ultimoContato DateTime?
+  resumo      Json
+  fontes      Json
+  linhaDoTempo Json
+  importadoEm DateTime
+
+  proximoPasso       String?
+  proximoPassoAte    DateTime?
+  /// a_fazer, em_conversa, fechado, nao_agora
+  statusAtendimento  String   @default("a_fazer")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  notas     CrmNote[]
+
+  @@unique([workspaceId, email])
+  @@index([workspaceId, estagio])
+}
+
+model CrmNote {
+  id        String   @id @default(cuid())
+  personId  String
+  autor     String
+  texto     String
+  createdAt DateTime @default(now())
+
+  person CrmPerson @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([personId, createdAt])
 }
