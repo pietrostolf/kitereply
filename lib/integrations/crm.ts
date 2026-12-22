@@ -83,11 +83,14 @@ const CAMPOS = [
 ] as const;
 const LINKS = new Set<string>(["linkedin", "portfolio"]);
 
+/** Código de campanha, conjunto ou anúncio da Meta, que vem na origem da compra: 18 dígitos seguidos, começando com 120. */
+const CODIGO_ANUNCIO = /^120\d{15}$/;
+
 /** Tira e-mail e telefone que apareçam dentro de um texto (ex.: a pessoa mandou o e-mail na DM). */
 export function semContato(s: string): string {
   return s
     .replace(/[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}/gi, "[e-mail]")
-    .replace(/\+?\(?\d[\d\s().-]{7,}\d/g, (m) => (/^\d{4}-\d{2}-\d{2}/.test(m) || m.replace(/\D/g, "").length < 10 ? m : "[telefone]"))
+    .replace(/\+?\(?\d[\d\s().-]{7,}\d/g, (m) => (/^\d{4}-\d{2}-\d{2}/.test(m) || CODIGO_ANUNCIO.test(m) || m.replace(/\D/g, "").length < 10 ? m : "[telefone]"))
     .replace(/(?<![\d.,-])9[\s.]?\d{4}[-\s.]?\d{4}(?![\d-])/g, "[telefone]"); // celular sem DDD
 }
 function limpar(v: unknown): unknown {

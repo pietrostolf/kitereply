@@ -52,6 +52,9 @@ describe("regras sem banco", () => {
     expect(semContato("me chama em ana.b@gmail.com ou +55 (41) 99999-1234")).toBe("me chama em [e-mail] ou [telefone]");
     expect(semContato("meu zap é 41999991234")).toBe("meu zap é [telefone]");
     expect(semContato("zap 99999-1234 ou 9 9999 1234")).toBe("zap [telefone] ou [telefone]");
+    // código de anúncio da Meta na origem da compra não é telefone; número de cartão e dois celulares seguidos continuam de fora
+    expect(semContato("instagram-video-ultima-semana-120255266362380528")).toBe("instagram-video-ultima-semana-120255266362380528");
+    expect(semContato("4111111111111111 ou 41999991234 41988887777")).toBe("[telefone] ou [telefone]");
     expect(semContato("de 2024-2026, 19.12.2026, R$ 9.999,00")).toBe("de 2024-2026, 19.12.2026, R$ 9.999,00");
     expect(semContato("2026-12-21 17:47 · 19/12/2026 · R$ 1.447,45")).toBe("2026-12-21 17:47 · 19/12/2026 · R$ 1.447,45");
   });
