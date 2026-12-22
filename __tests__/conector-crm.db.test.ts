@@ -54,6 +54,8 @@ describe("regras sem banco", () => {
     expect(semContato("zap 99999-1234 ou 9 9999 1234")).toBe("zap [telefone] ou [telefone]");
     // código de anúncio da Meta na origem da compra não é telefone; número de cartão e dois celulares seguidos continuam de fora
     expect(semContato("instagram-video-ultima-semana-120255266362380528")).toBe("instagram-video-ultima-semana-120255266362380528");
+    expect(semContato("ligar em 2026-12-23 41999991234")).toBe("ligar em 2026-12-23 [telefone]");
+    expect(semContato("2026-12-23 (41) 99999-1234, de 2026-12-21 2026-12-22 17:47")).toBe("2026-12-23 [telefone], de 2026-12-21 2026-12-22 17:47");
     expect(semContato("4111111111111111 ou 41999991234 41988887777")).toBe("[telefone] ou [telefone]");
     expect(semContato("de 2024-2026, 19.12.2026, R$ 9.999,00")).toBe("de 2024-2026, 19.12.2026, R$ 9.999,00");
     expect(semContato("2026-12-21 17:47 · 19/12/2026 · R$ 1.447,45")).toBe("2026-12-21 17:47 · 19/12/2026 · R$ 1.447,45");
@@ -87,7 +89,8 @@ describe.skipIf(!databaseUrl)("conector do CRM no Postgres", () => {
       ] } });
     await pessoa("nathaly", "ws", "Náthaly Souza", { cargo: "Estilista", cidade: "São Paulo", sonho: "Morar em Paris" }, new Date());
     await pessoa("bia", "ws", "Bia Rocha", { cargo: "Modelista" }, null);
-    await pessoa("semnome", "terceiro", "semnome@secreto.test", { cargo: "zap 41999991234" }, new Date());
+    await pessoa("semnome", "terceiro", "semnome@secreto.test", { cargo: "zap 41999991234", portfolio: "https://wa.me/5541999991234", pais_kiwify: "ca" }, new Date());
+    await state.db.crmPerson.update({ where: { id: "semnome" }, data: { moraFora: true } });
     await pessoa("alheia", "outro", "Pessoa de Outro", {}, new Date());
     await state.db.crmNote.create({ data: { personId: "nathaly", autor: "dona@exemplo.test", texto: "ligar em 41 99999-1234" } });
   }, 120_000);
@@ -165,7 +168,10 @@ describe.skipIf(!databaseUrl)("conector do CRM no Postgres", () => {
     const c = { workspaceId: "terceiro", keyId: "x", scopes: ["crm:read"] };
     const tudo = JSON.stringify([await callCrmTool(c, "crm_resumo", {}), await callCrmTool(c, "crm_buscar_pessoas", {}), await callCrmTool(c, "crm_ficha", { id: "semnome" }), await callCrmTool(c, "crm_linha_do_tempo", { id: "semnome" })]);
     expect(tudo).not.toMatch(/secreto\.test|99999/);
-    expect(tudo).not.toContain('"mora_fora":false');
+    expect((await callCrmTool(c, "crm_buscar_pessoas", { busca: "semnome@secreto" }) as { total: number }).total).toBe(0);
+    expect(tudo).toContain("provável, só pelo país da cobrança (CA)"); expect(tudo).not.toContain('"mora_fora":true');
+    const { access_token: t } = await entrar();
+    expect(JSON.stringify(await usar(t, "crm_buscar_pessoas"))).not.toContain('"mora_fora":false');
   });
   it("busca sem acento, filtra e avisa filtro errado", async () => {
     const { access_token: t } = await entrar();

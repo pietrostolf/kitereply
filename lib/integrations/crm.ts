@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 import { prisma } from "@/lib/db/client";
-import { dataBrasilia, ehAcaoDela, limitesTemperatura, temperatura } from "@/lib/crm/calc";
+import { dataBrasilia, ehAcaoDela, limitesTemperatura, moraFora as foraPelaRegra, temperatura, type CrmResumo } from "@/lib/crm/calc";
 import { ApiError } from "./http";
 import type { ServiceContext } from "./auth";
 
@@ -48,7 +48,7 @@ export const crmTools = [
         grupo: { type: "string", enum: [...GRUPOS_CRM], description: "workshop_dez_pago = comprou o workshop de dezembro de 2026; workshop_out_pago = comprou o de outubro; workshop_out_planilha = está só na planilha de outubro; _tentou = Pix ou cartão que não foi pago; carrinho = abandonou o carrinho" },
         temperatura: { type: "string", enum: [...TEMPERATURAS], description: "quente = ela fez alguma coisa nos últimos 7 dias; morna = até 30 dias; fria = mais que isso" },
         indicado: { type: "string", enum: ["Workshop", "Journey", "English", "Consultoria", "Bootcamp"], description: "produto que a regra do CRM indica para ela" },
-        mora_fora: { type: "boolean", description: "true = mora fora do Brasil; false = nada indica que mora fora (inclui quem a gente não sabe onde mora)" },
+        mora_fora: { type: "boolean", description: "true = mora fora do Brasil, inclusive quem é só provável (o campo mora_fora diz quando); false = nada indica que mora fora (inclui quem a gente não sabe onde mora)" },
       },
     },
   },
@@ -64,7 +64,7 @@ export const crmTools = [
       type: "object", additionalProperties: false, required: ["id"],
       properties: {
         id,
-        so_acoes_dela: { type: "boolean", description: "true = só o que a própria pessoa fez" },
+        so_acoes_dela: { type: "boolean", description: "true = só mensagens, comentários, cliques, carrinhos e uso que partiram dela. Não traz compra paga (está em comprou, na crm_ficha), presença no workshop, voto em enquete nem quando começou a seguir" },
         antes_de: { type: "string", description: "AAAA-MM, AAAA-MM-DD ou AAAA-MM-DD HH:MM; para ver a página seguinte, passe o campo continua_antes_de da resposta" },
         limite: { type: "integer", minimum: 1, maximum: LIMITE, default: 50 },
       },
@@ -82,16 +82,23 @@ const CAMPOS = [
   "comprou", "origem_compra_dez", "segue_mnm", "seguidores", "na_comunidade", "tem_toolkit", "n_mensagens_dm", "n_comentarios", "n_cliques", "primeiro_contato",
 ] as const;
 const LINKS = new Set<string>(["linkedin", "portfolio"]);
+const LINK_WHATSAPP = /wa\.me|whatsapp/i;
 
 /** Código de campanha, conjunto ou anúncio da Meta, que vem na origem da compra: 18 dígitos seguidos, começando com 120. */
 const CODIGO_ANUNCIO = /^120\d{15}$/;
+
+/** Data AAAA-MM-DD, que não pode ser lida como parte de um telefone. */
+const DATA = /(\b(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b)/;
+
+const semTelefone = (s: string) => s
+  .replace(/\+?\(?\d[\d\s().-]{7,}\d/g, (m) => (CODIGO_ANUNCIO.test(m) || m.replace(/\D/g, "").length < 10 ? m : "[telefone]"))
+  .replace(/(?<![\d.,-])9[\s.]?\d{4}[-\s.]?\d{4}(?![\d-])/g, "[telefone]"); // celular sem DDD
 
 /** Tira e-mail e telefone que apareçam dentro de um texto (ex.: a pessoa mandou o e-mail na DM). */
 export function semContato(s: string): string {
   return s
     .replace(/[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}/gi, "[e-mail]")
-    .replace(/\+?\(?\d[\d\s().-]{7,}\d/g, (m) => (/^\d{4}-\d{2}-\d{2}/.test(m) || CODIGO_ANUNCIO.test(m) || m.replace(/\D/g, "").length < 10 ? m : "[telefone]"))
-    .replace(/(?<![\d.,-])9[\s.]?\d{4}[-\s.]?\d{4}(?![\d-])/g, "[telefone]"); // celular sem DDD
+    .split(DATA).map((parte, i) => (i % 2 ? parte : semTelefone(parte))).join("");
 }
 function limpar(v: unknown): unknown {
   if (typeof v === "string") return semContato(v);
@@ -99,13 +106,17 @@ function limpar(v: unknown): unknown {
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, limpar(x)]));
   return v;
 }
-/** No banco, false quer dizer só que nada indica que ela mora fora. */
-const moraFora = (v: boolean) => v || "sem sinal de que mora fora (não confirma que mora no Brasil)";
+/** No banco, false quer dizer só que nada indica que ela mora fora, e true pode vir só do país da cobrança. */
+function moraFora(p: { moraFora: boolean; resumo: unknown }) {
+  if (!p.moraFora) return "sem sinal de que mora fora (não confirma que mora no Brasil)";
+  const r = p.resumo as CrmResumo;
+  return foraPelaRegra({ ...r, pais_kiwify: null }) || `provável, só pelo país da cobrança (${r.pais_kiwify?.toUpperCase()}); não confirmado`;
+}
 const vazio = (v: unknown) => v == null || v === "" || (Array.isArray(v) && v.length === 0);
 
 function camposDoResumo(r: Resumo) {
   const out: Record<string, unknown> = {};
-  for (const k of CAMPOS) if (!vazio(r[k])) out[k] = LINKS.has(k) ? r[k] : limpar(r[k]);
+  for (const k of CAMPOS) if (!vazio(r[k])) out[k] = LINKS.has(k) && !LINK_WHATSAPP.test(String(r[k])) ? r[k] : limpar(r[k]);
   return out;
 }
 
@@ -160,7 +171,7 @@ async function buscar(ctx: ServiceContext, f: z.infer<typeof buscarSchema>) {
   const achadas = pessoas.filter((p) => {
     if (!palavras.length) return true;
     const r = p.resumo as Resumo;
-    const texto = semAcento(JSON.stringify([p.nome, r.instagram, p.proximoPasso && semContato(p.proximoPasso), Object.values(camposDoResumo(r))]));
+    const texto = semAcento(JSON.stringify([semContato(p.nome), r.instagram, p.proximoPasso && semContato(p.proximoPasso), Object.values(camposDoResumo(r))]));
     return palavras.every((w) => texto.includes(w));
   });
   return {
@@ -171,7 +182,7 @@ async function buscar(ctx: ServiceContext, f: z.infer<typeof buscarSchema>) {
       return {
         id: p.id, nome: semContato(p.nome), instagram: r.instagram?.[0] ?? null,
         trabalho: semContato([r.cargo, r.empresa, r.cidade].filter(Boolean).join(" · ")) || null,
-        estagio: p.estagio, indicado: p.indicado, mora_fora: moraFora(p.moraFora),
+        estagio: p.estagio, indicado: p.indicado, mora_fora: moraFora(p),
         temperatura: temperatura(p.ultimoContato, agora), ultima_acao_dela: emBrasilia(p.ultimoContato),
       };
     }),
@@ -186,7 +197,7 @@ async function ficha(ctx: ServiceContext, idPessoa: string) {
   if (!p) throw new ApiError("Pessoa não encontrada", 404);
   const r = p.resumo as Resumo;
   return {
-    id: p.id, nome: semContato(p.nome), instagram: r.instagram ?? [], grupos: p.grupos, estagio: p.estagio, indicado: p.indicado, mora_fora: moraFora(p.moraFora),
+    id: p.id, nome: semContato(p.nome), instagram: r.instagram ?? [], grupos: p.grupos, estagio: p.estagio, indicado: p.indicado, mora_fora: moraFora(p),
     temperatura: temperatura(p.ultimoContato, new Date()), ultima_acao_dela: emBrasilia(p.ultimoContato),
     ...camposDoResumo(r),
     atendimento: { status: p.statusAtendimento, proximo_passo: p.proximoPasso && semContato(p.proximoPasso), ate: emBrasilia(p.proximoPassoAte)?.slice(0, 10) ?? null },
