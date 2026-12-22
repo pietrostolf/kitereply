@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataBrasilia, linkWhatsApp, ultimaAcaoDela, estagio, indicado, moraFora, sinais, temperatura, type CrmResumo } from "@/lib/crm/calc";
+import { dataBrasilia, ehAcaoDela, linkWhatsApp, ultimaAcaoDela, estagio, indicado, moraFora, sinais, temperatura, type CrmResumo } from "@/lib/crm/calc";
 
 const base: CrmResumo = { nome: "Ana", grupos: ["workshop_dez_pago"], comprou: ["Workshop dez"] };
 
@@ -55,5 +55,20 @@ describe("crm calc", () => {
     expect(linkWhatsApp("041999990000")).toBe("https://wa.me/5541999990000");
     expect(linkWhatsApp("+1 514 555 0000")).toBe("https://wa.me/15145550000");
     expect(linkWhatsApp("123")).toBeNull();
+  });
+});
+
+describe("fatos ditos pela pessoa", () => {
+  const base = { nome: "x", grupos: [], comprou: ["Workshop out"] };
+  it("mora_fora vale mais que o país da cobrança", () => {
+    expect(moraFora({ ...base, pais_kiwify: "br", mora_fora: true })).toBe(true);
+    expect(moraFora({ ...base, pais_kiwify: "fr", mora_fora: false })).toBe(false);
+  });
+  it("WhatsApp dela e gravação aberta contam; enquete e presença não", () => {
+    const ev = (fonte: string, tipo: string) => ({ quando: "2026-12-21", fonte, tipo });
+    expect(ehAcaoDela(ev("whatsapp", "mensagem dela no grupo"))).toBe(true);
+    expect(ehAcaoDela(ev("gravacao", "abriu a gravação do workshop"))).toBe(true);
+    expect(ehAcaoDela(ev("whatsapp", "votou na enquete do grupo"))).toBe(false);
+    expect(ehAcaoDela(ev("workshop", "participou do workshop ao vivo"))).toBe(false);
   });
 });

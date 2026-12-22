@@ -24,4 +24,5 @@ export const GRUPOS: Record<string, string> = {
   workshop_dez_tentou: "Tentou dez",
   workshop_out_tentou: "Tentou out",
   carrinho: "Carrinho",
+  workshop_out_planilha: "Workshop out (planilha)",
 };

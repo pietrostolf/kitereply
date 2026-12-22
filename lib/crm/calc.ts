@@ -20,6 +20,8 @@ export interface CrmResumo {
   na_comunidade?: boolean;
   ultimo_contato?: string | null;
   dificuldades?: string[] | null;
+  /** O que a própria pessoa disse ou publicou; vale mais que o país da cobrança. */
+  mora_fora?: boolean | null;
 }
 
 const BRASIL = /brazil|brasil|federal district/i;
@@ -34,6 +36,7 @@ export function estagio(r: CrmResumo): string {
 }
 
 export function moraFora(r: CrmResumo): boolean {
+  if (r.mora_fora != null) return r.mora_fora;
   if (r.pais_kiwify && r.pais_kiwify.toLowerCase() !== "br") return true;
   return r.linkedin_certeza === "confirmado" && !!r.linkedin_local && !BRASIL.test(r.linkedin_local);
 }
@@ -78,6 +81,8 @@ export function ehAcaoDela(e: Evento): boolean {
     case "kiwify": return /carrinho|: (refused|waiting_payment)$/.test(t);
     case "comunidade": return /^coment|^post|^tarefa|^último dia/.test(t);
     case "toolkit": return /login|última vez/.test(t);
+    case "whatsapp": return t.startsWith("mensagem dela");
+    case "gravacao": return true;
     default: return false;
   }
 }

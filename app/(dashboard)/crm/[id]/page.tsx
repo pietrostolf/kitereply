@@ -15,6 +15,8 @@ type R = Record<string, unknown> & {
   liquido_total_reais?: number; origem_compra_dez?: string | null; primeiro_contato?: string | null;
   segue_mnm?: boolean | null; linkedin?: string | null; linkedin_certeza?: string | null; linkedin_cargo?: string | null;
   n_cliques?: number; n_mensagens_dm?: number; n_comentarios?: number; na_comunidade?: boolean; tem_toolkit?: boolean;
+  quem?: string | null; sonho?: string | null; travas?: string[] | null; gancho?: string | null; portfolio?: string | null; presenca?: string | null;
+  nota?: string | null; nota_mari?: string | null; nao_sabemos?: string | null; compra_sem_valor?: string[] | null;
 };
 type Ev = { quando: string; fonte: string; tipo: string; detalhe: unknown };
 
@@ -26,7 +28,7 @@ function detalhe(d: unknown): string {
   const o = d as Record<string, unknown>;
   return txt(o.texto ?? o.automacao ?? o.src ?? o.por ?? o.botao ?? "").slice(0, 160);
 }
-const ICONE: Record<string, string> = { kiwify: "💳", kitereply: "🤖", instagram_dm: "💬", instagram: "📷", comunidade: "🎒", manychat: "🗂️", toolkit: "🧰", linkedin: "💼" };
+const ICONE: Record<string, string> = { kiwify: "💳", kitereply: "🤖", instagram_dm: "💬", instagram: "📷", comunidade: "🎒", manychat: "🗂️", toolkit: "🧰", linkedin: "💼", whatsapp: "🟢", gravacao: "🎬", workshop: "🎓" };
 
 export default async function FichaPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await getCurrentWorkspaceContext();
@@ -45,10 +47,10 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
   const wa = linkWhatsApp(cels.find((c) => c.trim().startsWith("+")) ?? cels[0]);
   const ig = r.instagram?.[0];
   const ingles = (r.idiomas ?? []).find((l) => /ingl|english/i.test(l));
-  const subt = [txt(r.linkedin_certeza === "confirmado" ? r.linkedin_cargo : r.cargo) || txt(r.cargo), txt(r.cidade), ingles ? `inglês: ${ingles.replace(/^[^(]*\(?/, "").replace(/\)$/, "")}` : ""].filter(Boolean).join(" · ");
+  const subt = [(r.quem && txt(r.cargo)) || txt(r.linkedin_certeza === "confirmado" ? r.linkedin_cargo : r.cargo) || txt(r.cargo), txt(r.empresa), txt(r.cidade), ingles ? `inglês: ${ingles.replace(/^[^(]*\(?/, "").replace(/\)$/, "")}` : ""].filter(Boolean).join(" · ");
   const frase = tl.find((e) => e.fonte === "instagram_dm" && e.tipo.startsWith("mensagem dela") && typeof e.detalhe === "string" && e.detalhe.length > 25);
   const motivos = [
-    r.comprou?.length ? "comprou" : "", (r.n_cliques ?? 0) > 0 ? "clicou em link da DM" : "", (r.n_mensagens_dm ?? 0) > 0 ? "conversou por DM" : "",
+    r.comprou?.length ? "comprou" : "", (r.n_cliques ?? 0) > 0 ? "clicou em link nosso" : "", (r.n_mensagens_dm ?? 0) > 0 ? "conversou por DM" : "",
     (r.n_comentarios ?? 0) > 0 ? "comentou em post" : "", r.segue_mnm ? "segue o perfil" : "", r.na_comunidade ? "usa a comunidade" : "",
     p.grupos.some((g) => /tentou|carrinho/.test(g)) ? "tentou comprar / carrinho" : "", p.temSonho ? "contou o sonho" : "",
   ].filter(Boolean);
@@ -76,18 +78,31 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
           {p.moraFora && <Pill>mora fora</Pill>}
           {r.segue_mnm && <Pill>segue o perfil</Pill>}
           {r.linkedin?.startsWith("https://") && <a href={r.linkedin} target="_blank"><Pill>LinkedIn {r.linkedin_certeza}</Pill></a>}
+          {r.portfolio?.startsWith("https://") && <a href={r.portfolio} target="_blank"><Pill>portfólio</Pill></a>}
           {r.tem_toolkit && <Pill>Toolkit</Pill>}
+          {r.presenca && <Pill>workshop dez: {r.presenca === "sim" ? "participou" : r.presenca === "não" ? "faltou" : r.presenca}</Pill>}
         </div>
+
+        {(r.quem || r.gancho) && (
+          <div className="rounded bg-surface p-3 text-sm space-y-1">
+            {r.quem && <p>{r.quem}</p>}
+            {!!r.travas?.length && <p><span className="text-muted">Trava:</span> {r.travas.join(" · ")}</p>}
+            {r.gancho && <p><span className="text-muted">Gancho:</span> {r.gancho}</p>}
+            {r.nota_mari && <p><span className="text-muted">Anotação da Mari (out):</span> {r.nota_mari}</p>}
+            {r.nota && <p><span className="text-muted">Obs.:</span> {r.nota}</p>}
+            {r.nao_sabemos && <p className="text-muted">Não sabemos: {r.nao_sabemos}</p>}
+          </div>
+        )}
 
         <div className="grid md:grid-cols-2 gap-3 text-sm">
           <div className="rounded bg-surface p-3">
             <p className="text-xs text-muted mb-1">Sonho e momento</p>
-            <p>{[r.cidade_dos_sonhos && `Quer ${r.cidade_dos_sonhos}`, r.etapa_jornada_manychat?.replace(/_/g, " "), r.meta_2027 && `Meta: ${r.meta_2027}`].filter(Boolean).join(" · ") || "Ainda não sabemos. Pergunte (enquete do grupo)."}</p>
+            <p>{[r.cidade_dos_sonhos && `Quer ${r.cidade_dos_sonhos}`, r.etapa_jornada_manychat?.replace(/_/g, " "), r.meta_2027 && `Meta: ${r.meta_2027}`, r.sonho].filter(Boolean).join(" · ") || "Ainda não sabemos. Pergunte (enquete do grupo)."}</p>
             {frase && <p className="text-muted italic mt-1">“{txt(frase.detalhe).slice(0, 200)}”</p>}
           </div>
           <div className="rounded bg-surface p-3">
             <p className="text-xs text-muted mb-1">Compras e origem</p>
-            <p>{r.comprou?.length ? `${r.comprou.join(" · ")} · ${brl(r.liquido_total_reais ?? 0)}` : "Ainda não comprou"}</p>
+            <p>{r.comprou?.length ? `${r.comprou.join(" · ")} · ${brl(r.liquido_total_reais ?? 0)}${r.compra_sem_valor?.length ? " (sem o valor do curso)" : ""}` : "Ainda não comprou"}</p>
             <p className="text-muted mt-1">{[r.origem_compra_dez && `origem: ${r.origem_compra_dez}`, r.primeiro_contato && `1º contato: ${r.primeiro_contato.slice(0, 10)}`].filter(Boolean).join(" · ")}</p>
           </div>
           <div className="rounded bg-surface p-3">
