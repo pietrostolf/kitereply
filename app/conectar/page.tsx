@@ -39,6 +39,7 @@ export default async function ConectarPage({ searchParams }: { searchParams: Pro
             {[...p].map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
             <h1 className="text-lg font-semibold">O Claude pode ler o CRM?</h1>
             <p className="text-sm mt-3">Ele vai poder consultar as fichas, a linha do tempo e as notas das pessoas do CRM do Moda na Mochila.</p>
+            <p className="text-sm font-medium mt-3">Só permita se foi você que começou esta ligação agora, no seu Claude. Se recebeu este link de alguém, cancele.</p>
             <ul className="text-sm text-muted mt-3 list-disc pl-5 space-y-1">
               <li>Só leitura: não muda nada e não manda mensagem.</li>
               <li>E-mail e telefone não vão junto.</li>

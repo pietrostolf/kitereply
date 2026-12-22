@@ -51,6 +51,8 @@ describe("regras sem banco", () => {
   it("tira e-mail e telefone do texto e mantém datas", () => {
     expect(semContato("me chama em ana.b@gmail.com ou +55 (41) 99999-1234")).toBe("me chama em [e-mail] ou [telefone]");
     expect(semContato("meu zap é 41999991234")).toBe("meu zap é [telefone]");
+    expect(semContato("zap 99999-1234 ou 9 9999 1234")).toBe("zap [telefone] ou [telefone]");
+    expect(semContato("de 2024-2026, 19.12.2026, R$ 9.999,00")).toBe("de 2024-2026, 19.12.2026, R$ 9.999,00");
     expect(semContato("2026-12-21 17:47 · 19/12/2026 · R$ 1.447,45")).toBe("2026-12-21 17:47 · 19/12/2026 · R$ 1.447,45");
   });
   it("registro automático só para o Claude", async () => {
@@ -93,6 +95,11 @@ describe.skipIf(!databaseUrl)("conector do CRM no Postgres", () => {
     expect(r.status).toBe(401);
     expect(r.headers.get("www-authenticate")).toContain(`resource_metadata="${O}/.well-known/oauth-protected-resource/api/mcp"`);
   });
+  it("aceita o Origin do Claude e recusa outros", async () => {
+    const com = (origin: string) => mcp(new Request(`${O}/api/mcp`, { method: "POST", headers: { origin } }));
+    expect((await com("https://claude.ai")).status).toBe(401);
+    expect((await com("https://mau.test")).status).toBe(403);
+  });
   it("permitir devolve o código e o state; cancelar não cria nada", async () => {
     const u = new URL((await permitir()).headers.get("location")!);
     expect(u.origin + u.pathname).toBe(VOLTA); expect(u.searchParams.get("state")).toBe("abc&1"); expect(u.searchParams.get("code")).toMatch(/^crmc_/);
@@ -106,7 +113,7 @@ describe.skipIf(!databaseUrl)("conector do CRM no Postgres", () => {
     expect((await permitir({ redirect_uri: "https://mau.test/cb" })).status).toBe(400);
     expect((await permitir({ code_challenge_method: "plain" })).status).toBe(400);
     expect((await permitir({ resource: "https://mau.test/api/mcp" })).status).toBe(400);
-    state.ctx = null; expect((await permitir()).status).toBe(401);
+    state.ctx = null; const r = await permitir(); expect(r.status).toBe(303); expect(r.headers.get("location")).toMatch(/^https:\/\/exemplo\.test\/login\?callbackUrl=%2Fconectar/);
   });
   it("código: exige a prova certa, vale uma vez só e vence", async () => {
     const code = await codigo(), b = { grant_type: "authorization_code", code, redirect_uri: VOLTA, code_verifier: verifier };

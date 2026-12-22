@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataBrasilia, ehAcaoDela, linkWhatsApp, ultimaAcaoDela, estagio, indicado, moraFora, sinais, temperatura, type CrmResumo } from "@/lib/crm/calc";
+import { dataBrasilia, ehAcaoDela, linkWhatsApp, ultimaAcaoDela, estagio, indicado, moraFora, sinais, temperatura, temSonho, type CrmResumo } from "@/lib/crm/calc";
 
 const base: CrmResumo = { nome: "Ana", grupos: ["workshop_dez_pago"], comprou: ["Workshop dez"] };
 
@@ -59,6 +59,7 @@ describe("crm calc", () => {
 });
 
 describe("fatos ditos pela pessoa", () => {
+  it("sonho escrito na ficha conta como sonho", () => expect(temSonho({ nome: "x", grupos: [], comprou: [], sonho: "Morar em Paris" })).toBe(true));
   const base = { nome: "x", grupos: [], comprou: ["Workshop out"] };
   it("mora_fora vale mais que o país da cobrança", () => {
     expect(moraFora({ ...base, pais_kiwify: "br", mora_fora: true })).toBe(true);

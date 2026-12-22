@@ -12,6 +12,7 @@ export interface CrmResumo {
   linkedin_local?: string | null;
   cidade_dos_sonhos?: string | null;
   meta_2027?: string | null;
+  sonho?: string | null;
   etapa_jornada_manychat?: string | null;
   segue_mnm?: boolean | null;
   n_mensagens_dm?: number;
@@ -42,7 +43,7 @@ export function moraFora(r: CrmResumo): boolean {
 }
 
 export function temSonho(r: CrmResumo): boolean {
-  return !!(r.cidade_dos_sonhos || r.meta_2027 || r.etapa_jornada_manychat);
+  return !!(r.sonho || r.cidade_dos_sonhos || r.meta_2027 || r.etapa_jornada_manychat);
 }
 
 /** mora fora → Bootcamp; já tem Journey → consultoria; trava no inglês → English; lead → Workshop; resto → Journey */

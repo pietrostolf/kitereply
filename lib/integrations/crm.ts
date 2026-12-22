@@ -87,7 +87,8 @@ const LINKS = new Set<string>(["linkedin", "portfolio"]);
 export function semContato(s: string): string {
   return s
     .replace(/[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}/gi, "[e-mail]")
-    .replace(/\+?\(?\d[\d\s().-]{7,}\d/g, (m) => (/^\d{4}-\d{2}-\d{2}/.test(m) || m.replace(/\D/g, "").length < 10 ? m : "[telefone]"));
+    .replace(/\+?\(?\d[\d\s().-]{7,}\d/g, (m) => (/^\d{4}-\d{2}-\d{2}/.test(m) || m.replace(/\D/g, "").length < 10 ? m : "[telefone]"))
+    .replace(/(?<![\d.,-])9[\s.]?\d{4}[-\s.]?\d{4}(?![\d-])/g, "[telefone]"); // celular sem DDD
 }
 function limpar(v: unknown): unknown {
   if (typeof v === "string") return semContato(v);

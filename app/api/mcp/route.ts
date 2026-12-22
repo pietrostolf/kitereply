@@ -14,6 +14,11 @@ function authenticate(request: Request) {
   return token ? autenticarConector(token) : authenticateService(request);
 }
 
+/** O Claude na web pode mandar o próprio Origin; o token continua obrigatório. */
+function checkMcpOrigin(request: Request) {
+  if (!["https://claude.ai", "https://claude.com"].includes(request.headers.get("origin") ?? "")) checkOrigin(request);
+}
+
 /** No 401, diz ao Claude onde fazer o login (RFC 9728). */
 function failure(request: Request, error: unknown) {
   const response = apiError(error);
@@ -24,12 +29,12 @@ function failure(request: Request, error: unknown) {
 }
 
 export async function GET(request: Request) {
-  try { checkOrigin(request); await authenticate(request); return new Response(null, { status: 405, headers: { Allow: "POST" } }); }
+  try { checkMcpOrigin(request); await authenticate(request); return new Response(null, { status: 405, headers: { Allow: "POST" } }); }
   catch (error) { return failure(request, error); }
 }
 export async function POST(request: Request) {
   try {
-    checkOrigin(request);
+    checkMcpOrigin(request);
     const context = await authenticate(request);
     const version = request.headers.get("mcp-protocol-version");
     if (version && !versions.includes(version)) throw new ApiError("Unsupported MCP protocol version");
