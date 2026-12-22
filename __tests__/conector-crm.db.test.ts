@@ -15,7 +15,7 @@ import { POST as mcp } from "../app/api/mcp/route";
 import { POST as autorizar } from "../app/api/oauth/autorizar/route";
 import { POST as registro } from "../app/api/oauth/registro/route";
 import { POST as token } from "../app/api/oauth/token/route";
-import { semContato } from "../lib/integrations/crm";
+import { callCrmTool, semContato } from "../lib/integrations/crm";
 import { desconectar, redirectPermitido } from "../lib/integrations/oauth";
 
 const O = "https://exemplo.test", VOLTA = "https://claude.ai/api/mcp/auth_callback";
@@ -71,7 +71,7 @@ describe.skipIf(!databaseUrl)("conector do CRM no Postgres", () => {
     for (const d of readdirSync(root, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => x.name).sort()) await sql.query(readFileSync(path.join(root, d, "migration.sql"), "utf8"));
     state.db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl, max: 1 }, { schema }) });
     for (const [id, email] of [["dona", "dona@exemplo.test"], ["equipe", "equipe@exemplo.test"]]) await state.db.user.create({ data: { id, email } });
-    for (const id of ["ws", "outro"]) await state.db.workspace.create({ data: { id, name: id, ownerId: "dona", members: { create: { userId: "dona", role: "OWNER" } } } });
+    for (const id of ["ws", "outro", "terceiro"]) await state.db.workspace.create({ data: { id, name: id, ownerId: "dona", members: { create: { userId: "dona", role: "OWNER" } } } });
     await state.db.workspaceMember.create({ data: { workspaceId: "ws", userId: "equipe", role: "ADMIN" } });
     const pessoa = (id: string, workspaceId: string, nome: string, extra: object, ultimo: Date | null) => state.db.crmPerson.create({ data: {
       id, workspaceId, nome, email: `${id}@secreto.test`, grupos: ["workshop_dez_pago"], estagio: "Workshop", indicado: "Journey", temperatura: "fria", ultimoContato: ultimo, importadoEm: new Date(),
@@ -84,6 +84,7 @@ describe.skipIf(!databaseUrl)("conector do CRM no Postgres", () => {
       ] } });
     await pessoa("nathaly", "ws", "Náthaly Souza", { cargo: "Estilista", cidade: "São Paulo", sonho: "Morar em Paris" }, new Date());
     await pessoa("bia", "ws", "Bia Rocha", { cargo: "Modelista" }, null);
+    await pessoa("semnome", "terceiro", "semnome@secreto.test", { cargo: "zap 41999991234" }, new Date());
     await pessoa("alheia", "outro", "Pessoa de Outro", {}, new Date());
     await state.db.crmNote.create({ data: { personId: "nathaly", autor: "dona@exemplo.test", texto: "ligar em 41 99999-1234" } });
   }, 120_000);
@@ -157,6 +158,12 @@ describe.skipIf(!databaseUrl)("conector do CRM no Postgres", () => {
     expect((await usar(t, "list_campaigns")).erro).toBe("Unknown tool");
     expect(await state.db.crmPerson.findMany({ orderBy: { id: "asc" } })).toEqual(antes);
   });
+  it("quem entrou sem nome não mostra o e-mail, e mora_fora falso não vira fato", async () => {
+    const c = { workspaceId: "terceiro", keyId: "x", scopes: ["crm:read"] };
+    const tudo = JSON.stringify([await callCrmTool(c, "crm_resumo", {}), await callCrmTool(c, "crm_buscar_pessoas", {}), await callCrmTool(c, "crm_ficha", { id: "semnome" }), await callCrmTool(c, "crm_linha_do_tempo", { id: "semnome" })]);
+    expect(tudo).not.toMatch(/secreto\.test|99999/);
+    expect(tudo).not.toContain('"mora_fora":false');
+  });
   it("busca sem acento, filtra e avisa filtro errado", async () => {
     const { access_token: t } = await entrar();
     const nomes = async (a: unknown) => (await usar(t, "crm_buscar_pessoas", a)).pessoas.map((p: { id: string }) => p.id);
@@ -172,6 +179,7 @@ describe.skipIf(!databaseUrl)("conector do CRM no Postgres", () => {
     expect(p1.eventos.map((e: { quando: string }) => e.quando)).toEqual(["2026-12-21", "2026-12-20 10:00", "2026-12-20 10:00"]);
     const p2 = await usar(t, "crm_linha_do_tempo", { id: "bia", limite: 2, antes_de: p1.continua_antes_de });
     expect(p2.eventos).toHaveLength(1); expect(p2.continua_antes_de).toBeNull();
+    expect((await usar(t, "crm_linha_do_tempo", { id: "bia", antes_de: "2024-05" })).eventos).toEqual([]);
     expect((await usar(t, "crm_linha_do_tempo", { id: "bia", so_acoes_dela: true })).total).toBe(1);
   });
 });

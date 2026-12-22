@@ -25,7 +25,7 @@ const fichaSchema = z.object({ id: z.string().min(1).max(100) }).strict();
 const linhaSchema = z.object({
   id: z.string().min(1).max(100),
   so_acoes_dela: z.boolean().default(false),
-  antes_de: z.string().regex(/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/).optional(),
+  antes_de: z.string().regex(/^\d{4}-\d{2}(-\d{2}( \d{2}:\d{2})?)?$/).optional(),
   limite: z.number().int().min(1).max(LIMITE).default(50),
 }).strict();
 
@@ -48,7 +48,7 @@ export const crmTools = [
         grupo: { type: "string", enum: [...GRUPOS_CRM], description: "workshop_dez_pago = comprou o workshop de dezembro de 2026; workshop_out_pago = comprou o de outubro; workshop_out_planilha = está só na planilha de outubro; _tentou = Pix ou cartão que não foi pago; carrinho = abandonou o carrinho" },
         temperatura: { type: "string", enum: [...TEMPERATURAS], description: "quente = ela fez alguma coisa nos últimos 7 dias; morna = até 30 dias; fria = mais que isso" },
         indicado: { type: "string", enum: ["Workshop", "Journey", "English", "Consultoria", "Bootcamp"], description: "produto que a regra do CRM indica para ela" },
-        mora_fora: { type: "boolean", description: "true = mora fora do Brasil" },
+        mora_fora: { type: "boolean", description: "true = mora fora do Brasil; false = nada indica que mora fora (inclui quem a gente não sabe onde mora)" },
       },
     },
   },
@@ -65,7 +65,7 @@ export const crmTools = [
       properties: {
         id,
         so_acoes_dela: { type: "boolean", description: "true = só o que a própria pessoa fez" },
-        antes_de: { type: "string", description: "AAAA-MM-DD ou AAAA-MM-DD HH:MM; para ver a página seguinte, passe o campo continua_antes_de da resposta" },
+        antes_de: { type: "string", description: "AAAA-MM, AAAA-MM-DD ou AAAA-MM-DD HH:MM; para ver a página seguinte, passe o campo continua_antes_de da resposta" },
         limite: { type: "integer", minimum: 1, maximum: LIMITE, default: 50 },
       },
     },
@@ -96,6 +96,8 @@ function limpar(v: unknown): unknown {
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, limpar(x)]));
   return v;
 }
+/** No banco, false quer dizer só que nada indica que ela mora fora. */
+const moraFora = (v: boolean) => v || "sem sinal de que mora fora (não confirma que mora no Brasil)";
 const vazio = (v: unknown) => v == null || v === "" || (Array.isArray(v) && v.length === 0);
 
 function camposDoResumo(r: Resumo) {
@@ -129,7 +131,7 @@ async function resumo(ctx: ServiceContext) {
     por_estagio: conta((p) => [p.estagio]),
     por_produto_indicado: conta((p) => [p.indicado ?? "sem indicação"]),
     tarefas_abertas: pessoas.filter((p) => p.proximoPasso && p.statusAtendimento === "a_fazer")
-      .map((p) => ({ id: p.id, nome: p.nome, proximo_passo: semContato(p.proximoPasso!), ate: emBrasilia(p.proximoPassoAte)?.slice(0, 10) ?? null })),
+      .map((p) => ({ id: p.id, nome: semContato(p.nome), proximo_passo: semContato(p.proximoPasso!), ate: emBrasilia(p.proximoPassoAte)?.slice(0, 10) ?? null })),
     dados_atualizados_em: emBrasilia(pessoas.reduce<Date | null>((m, p) => (!m || p.importadoEm > m ? p.importadoEm : m), null)),
     observacao: "Quente = a pessoa fez alguma coisa nos últimos 7 dias. O CRM é atualizado por importação, não em tempo real.",
   };
@@ -164,9 +166,9 @@ async function buscar(ctx: ServiceContext, f: z.infer<typeof buscarSchema>) {
     pessoas: achadas.slice(0, LIMITE).map((p) => {
       const r = p.resumo as Resumo;
       return {
-        id: p.id, nome: p.nome, instagram: r.instagram?.[0] ?? null,
-        trabalho: [r.cargo, r.empresa, r.cidade].filter(Boolean).join(" · ") || null,
-        estagio: p.estagio, indicado: p.indicado, mora_fora: p.moraFora,
+        id: p.id, nome: semContato(p.nome), instagram: r.instagram?.[0] ?? null,
+        trabalho: semContato([r.cargo, r.empresa, r.cidade].filter(Boolean).join(" · ")) || null,
+        estagio: p.estagio, indicado: p.indicado, mora_fora: moraFora(p.moraFora),
         temperatura: temperatura(p.ultimoContato, agora), ultima_acao_dela: emBrasilia(p.ultimoContato),
       };
     }),
@@ -181,7 +183,7 @@ async function ficha(ctx: ServiceContext, idPessoa: string) {
   if (!p) throw new ApiError("Pessoa não encontrada", 404);
   const r = p.resumo as Resumo;
   return {
-    id: p.id, nome: p.nome, instagram: r.instagram ?? [], grupos: p.grupos, estagio: p.estagio, indicado: p.indicado, mora_fora: p.moraFora,
+    id: p.id, nome: semContato(p.nome), instagram: r.instagram ?? [], grupos: p.grupos, estagio: p.estagio, indicado: p.indicado, mora_fora: moraFora(p.moraFora),
     temperatura: temperatura(p.ultimoContato, new Date()), ultima_acao_dela: emBrasilia(p.ultimoContato),
     ...camposDoResumo(r),
     atendimento: { status: p.statusAtendimento, proximo_passo: p.proximoPasso && semContato(p.proximoPasso), ate: emBrasilia(p.proximoPassoAte)?.slice(0, 10) ?? null },
@@ -202,7 +204,7 @@ async function linhaDoTempo(ctx: ServiceContext, f: z.infer<typeof linhaSchema>)
   const ultimo = pagina.at(-1)?.quando;
   if (ultimo) pagina = depois.filter((e) => e.quando >= ultimo);
   return {
-    id: p.id, nome: p.nome, total: eventos.length, mostrando: pagina.length,
+    id: p.id, nome: semContato(p.nome), total: eventos.length, mostrando: pagina.length,
     continua_antes_de: pagina.length < depois.length ? ultimo : null,
     eventos: pagina.map((e) => ({ quando: e.quando, fonte: e.fonte, tipo: semContato(e.tipo), detalhe: vazio(e.detalhe) ? undefined : limpar(e.detalhe) })),
   };
