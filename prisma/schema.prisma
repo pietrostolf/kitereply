@@ -23,6 +23,7 @@ model User {
   ownedWorkspaces   Workspace[]       @relation("WorkspaceOwner")
   workspaceMembers  WorkspaceMember[]
   sentInvitations   WorkspaceInvitation[] @relation("WorkspaceInvitationsSent")
+  mcpConnections    McpConnection[]
 }
 
 model Account {
@@ -88,6 +89,7 @@ model Workspace {
   serviceKeys       ServiceKey[]
   contacts          Contact[]
   crmPeople         CrmPerson[]
+  mcpConnections    McpConnection[]
 
   @@index([ownerId])
 }
@@ -523,4 +525,29 @@ model CrmNote {
   person CrmPerson @relation(fields: [personId], references: [id], onDelete: Cascade)
 
   @@index([personId, createdAt])
+}
+
+/// Uma ligação do Claude com o CRM, feita por uma pessoa com login (OAuth). Só guarda hashes.
+model McpConnection {
+  id               String    @id @default(cuid())
+  userId           String
+  workspaceId      String
+  cliente          String
+  redirectUri      String
+  codeChallenge    String
+  codeHash         String?   @unique
+  codeExpiresAt    DateTime
+  accessHash       String?   @unique
+  accessExpiresAt  DateTime?
+  refreshHash      String?   @unique
+  refreshExpiresAt DateTime?
+  revokedAt        DateTime?
+  lastUsedAt       DateTime?
+  createdAt        DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([userId])
 }

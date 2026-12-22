@@ -28,10 +28,22 @@ Connect to `https://YOUR-DOMAIN/api/mcp` using Streamable HTTP and a custom head
 Authorization: Bearer <service-key>
 ```
 
-There is no OAuth server, dynamic client registration or token in the URL.
-In Claude, use **No authentication** plus this custom request header **only if
-your client offers request headers**. Clients requiring OAuth are not supported.
-Never switch to public access to work around a client limitation.
+Service keys only read campaigns. Never put a token in the URL, and never switch
+to public access to work around a client limitation.
+
+## CRM connector for Claude (OAuth)
+
+The same URL also accepts a personal login, used by the custom connector in
+Claude. Each person signs in to the panel and approves on `/conectar`
+(OAuth 2.1, authorization code + PKCE S256). The token carries only `crm:read`:
+
+- `crm_resumo`, `crm_buscar_pessoas`, `crm_ficha`, `crm_linha_do_tempo`.
+- Read-only. E-mail and phone are left out, including inside message text.
+- Only Claude callback URLs are accepted; client registration stores nothing.
+- Access tokens last 8 hours, refresh tokens 90 days and rotate on use. Only
+  hashes are stored, in `McpConnection`.
+- Access stops at once when the person disconnects (CRM → Conector), leaves the
+  workspace or is removed from `ALLOWED_EMAILS`.
 
 Tools (all read-only; scope `campaigns:read`):
 

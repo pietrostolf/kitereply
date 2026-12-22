@@ -2,6 +2,8 @@ import { z } from "zod";
 import { getCampaign, getCampaignStats, listCampaigns } from "./campaigns";
 import { requireScope, type ServiceContext } from "./auth";
 import { ApiError } from "./http";
+import { callCrmTool, crmTools } from "./crm";
+import { CRM_SCOPE } from "./oauth";
 
 const idSchema = { type: "object", properties: { id: { type: "string", minLength: 1, maxLength: 100 } }, required: ["id"], additionalProperties: false };
 const tools = [
@@ -11,11 +13,13 @@ const tools = [
 ];
 
 export function listTools(context: ServiceContext) {
+  if (context.scopes.includes(CRM_SCOPE)) return crmTools;
   if (!context.scopes.includes("campaigns:read")) return [];
   return tools.map(tool => ({ ...tool, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } }));
 }
 
 export async function callTool(context: ServiceContext, name: string, args: unknown) {
+  if (context.scopes.includes(CRM_SCOPE)) return callCrmTool(context, name, args);
   requireScope(context, "campaigns:read");
   if (name === "list_campaigns") {
     if (!z.object({}).strict().safeParse(args).success) throw new ApiError("Invalid tool arguments");

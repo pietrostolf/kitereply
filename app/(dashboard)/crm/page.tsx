@@ -60,7 +60,7 @@ export default async function CrmPage({ searchParams }: { searchParams: SP }) {
   return (
     <div className="space-y-6 max-w-5xl">
       <div>
-        <p className="text-sm text-muted mb-2">Painel · {grupo === "todos" ? "todas as pessoas" : GRUPOS[grupo] ?? grupo}</p>
+        <p className="text-sm text-muted mb-2 flex justify-between"><span>Painel · {grupo === "todos" ? "todas as pessoas" : GRUPOS[grupo] ?? grupo}</span><Link href="/crm/conector">Conector do Claude →</Link></p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <Metrica label={grupo.endsWith("pago") ? "Compradoras" : "Pessoas"} valor={compradoras} />
           <Metrica label="Quentes p/ Journey" valor={quentes} />
